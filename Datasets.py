@@ -39,9 +39,4 @@ def split_dataset(test_size=0.2, seed=42, batch_size=32, image_size=(224, 224)):
         image_size=image_size,
     )
 
-    AUTOTUNE = tf.data.experimental.AUTOTUNE
-
-    train_set = train_set.cache().shuffle(1000).prefetch(buffer_size=AUTOTUNE)
-    test_set = test_set.cache().prefetch(buffer_size=AUTOTUNE)
-
     return train_set, test_set
