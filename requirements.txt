@@ -2,3 +2,4 @@ matplotlib
 tensorflow==2.18.1
 tensorflow-metal==1.2.0
 urllib3<2
+tensorboard

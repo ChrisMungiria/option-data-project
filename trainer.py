@@ -1,16 +1,28 @@
 # This file is responsible for training the defined models inside Models.py
 
-def train_model(model, train_data, val_data, epochs=10):
-    """
-    Trains the given model using the provided training and validation data.
+import tensorflow as tf
+import matplotlib.pyplot as plt
+import os
 
-    Parameters:
-    model: The model to be trained.
-    train_data: The training dataset.
-    val_data: The validation dataset.
-    epochs (int): Number of epochs to train the model.
+from im_utils import plot_history_accuracy, plot_history_loss
 
-    Returns:
-    history: A history object containing training metrics.
-    """
-    print(f"Training model for {epochs} epochs...")
+def train_model(model, train_set, validation_set, epochs=10):
+
+    # Define the TensorBoard callback
+    tensorboard_callback = tf.keras.callbacks.TensorBoard(
+        log_dir="./logs",
+        histogram_freq=0,
+        update_freq="epoch",
+    )
+
+    history = model.fit(
+        train_set,
+        validation_data=validation_set,
+        epochs=epochs,
+        callbacks=[tensorboard_callback],
+        verbose=True
+    )
+
+    plot_history_accuracy(history)
+    plot_history_loss(history)
+    model.save(os.path.join('./results',"trained_model.keras"))

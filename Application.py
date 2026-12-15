@@ -1,23 +1,30 @@
 # This is the main entry point for the application
 
+import Datasets
+import Models
+import trainer
 
-# Imports
-from Datasets import split_dataset
-from Models import build_model
-from im_utils import plot_random_images
 
 def main():
+    data_dir = "data"
+    image_size = (128, 128)
+    batch_size = 8
+    epochs = 10
 
-    # VARIABLE DEFINITIONS
-    input_shape = (224, 224, 3)
-    image_size = input_shape[:2]
 
-    # TRAIN/TEST SPLIT
-    train_set, test_set = split_dataset(image_size=image_size)
-    num_classes = len(train_set.class_names)
+    train_set, validation_set, test_set, class_names, _ = Datasets.get_dataset(
+        data_dir,
+        image_size,
+        batch_size,
+    )
 
-    # MODEL BUILDING
-    model = build_model(input_shape=input_shape, num_classes=num_classes)
+    image_h = image_size[0]
+    image_w = image_size[1]
+
+    model = Models.build_model(num_classes=len(class_names), input_shape=(image_h, image_w, 3))
+
+    trainer.train_model(model, train_set, validation_set, epochs=epochs)
+    print("Final test metrics:", model.evaluate(test_set, return_dict=True))
 
 if __name__ == "__main__":
     main()

@@ -7,10 +7,43 @@
 - Code Implementation: Explicit code defining the CNN and RNN architectures used for captioning.
 - Performance & Evaluation: Performance evolution curves during training, along with test example displays.
 
-## Dataset Preview
+## Baseline Training
 - Install the plotting dependency with `python -m pip install -r requirements.txt`.
-- Run `python Application.py` to print the 80/20 split sizes and generate a plot with three random images per dataset class.
-- The plot is saved to `results/random_images_by_class.png`.
+- Run `python Application.py` to train with a class-stratified 70/10/20 train/validation/test split.
+- Training curves are saved under `results/` as `model_accuracy.png` and `model_loss.png`.
+- The validation split is used during training; the held-out test split is evaluated once after training.
+
+## First Deliverable: Model Experiments
+Run `python run_experiments.py` from the project root to evaluate the full eight-run matrix:
+
+| Architecture | Classification task | Class weighting |
+| --- | --- | --- |
+| Custom CNN | Five-class and photo/not-photo | No and yes |
+| MobileNetV2 transfer learning | Five-class and photo/not-photo | No and yes |
+
+The five-class task predicts `painting`, `photo`, `schematics`, `sketch`, or `text`. The binary task predicts `photo` versus `not_photo`. All runs use the same seeded, stratified 70/10/20 split; class weights are calculated from each run's training split only. MobileNetV2 uses an ImageNet-pretrained frozen feature extractor and trains a new classification head, so the first run needs internet access to download its weights.
+
+The custom CNN schematic is:
+
+```text
+128x128x3 input -> rescale -> [Conv2D(32) -> MaxPool] ->
+[Conv2D(64) -> MaxPool] -> [Conv2D(128) -> MaxPool] ->
+GlobalAveragePooling -> Dropout(0.4) -> Dense(64, L2) ->
+Dropout(0.3) -> softmax
+```
+
+The transfer-learning schematic is:
+
+```text
+128x128x3 input -> MobileNetV2 preprocessing -> frozen MobileNetV2
+(no top) -> GlobalAveragePooling -> Dropout(0.3) -> trainable softmax head
+```
+
+Each run saves its trained model, per-epoch history, plots, and per-class test metrics under `results/experiments/<run>/`. The aggregate `results/experiments/summary.csv` reports test loss/accuracy, macro precision/recall/F1, class-wise metrics, parameter count, and training time. TensorBoard event files are separated by run under `logs/experiments/`. Options include `--epochs`, `--batch-size`, and `--image-size`.
+
+## Live Training Charts
+- Start TensorBoard from the project root with `tensorboard --logdir logs --host 127.0.0.1 --port 6006`.
+- Open `http://127.0.0.1:6006` to view training and validation metrics. New epoch metrics appear while training runs.
 
 ## Final Defense & Demonstration
 - Presentation (20 minutes): Overview of the global pipeline (using diagrams), synthetic explanation of processing steps, concise results (performance, convergence), and recommendations for pipeline improvement.
