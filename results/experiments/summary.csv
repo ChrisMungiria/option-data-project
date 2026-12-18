@@ -1,0 +1,2 @@
+experiment,architecture,strategy,weight_mode,val_accuracy,val_f1_macro,val_auc,model_path
+custom_cnn_binary_unweighted,custom_cnn,binary,unweighted,0.4933,0.3304,0.6462,results/experiments/custom_cnn_binary_unweighted/trained_model.keras
