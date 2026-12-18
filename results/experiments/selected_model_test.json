@@ -1,0 +1,10 @@
+{
+  "architecture": "mobilenetv2_transfer",
+  "strategy": "5 classes",
+  "class_weights": "with",
+  "accuracy": 0.9627376425855513,
+  "f1_macro": 0.9663766955330967,
+  "photo_precision": 0.9407894736842105,
+  "photo_recall": 0.9533333333333334,
+  "photo_f1": 0.9470198675496688
+}

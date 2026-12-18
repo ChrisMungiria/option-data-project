@@ -188,17 +188,18 @@ def plot_dataset_summary(scan, output_path=None, show=False):
     return _finish(figure, output_path, "dataset_summary.png", show)
 
 
-def plot_confusion_matrix(matrix, title="Confusion matrix", output_path=None, show=False):
+def plot_confusion_matrix(matrix, title="Confusion matrix", labels=("other", "photo"), output_path=None,
+                          show=False):
     """
     Confusion matrix with counts and row percentages.
     """
-    figure, axis = matplotlib.pyplot.subplots(figsize=(4.5, 4))
+    figure, axis = matplotlib.pyplot.subplots(figsize=(2.1 + 1.2 * len(labels), 1.6 + 1.2 * len(labels)))
     axis.imshow(matrix, cmap="Blues")
     for (i, j), value in np.ndenumerate(matrix):
         share = value / matrix[i].sum() if matrix[i].sum() else 0
         axis.text(j, i, f"{value}\n({share:.1%})", ha="center", va="center",
                   color="white" if value > matrix.max() / 2 else "black")
-    axis.set_xticks([0, 1], ["other", "photo"]); axis.set_yticks([0, 1], ["other", "photo"])
+    axis.set_xticks(range(len(labels)), labels); axis.set_yticks(range(len(labels)), labels)
     axis.set_xlabel("predicted"); axis.set_ylabel("true"); axis.set_title(title)
     return _finish(figure, output_path, "confusion_matrix.png", show)
 

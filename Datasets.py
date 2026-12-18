@@ -2,7 +2,7 @@
 
 
 # Imports
-import os
+import hashlib
 import pathlib
 
 import pandas as pd
@@ -16,21 +16,18 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 # Image formats TensorFlow can decode (checked on the file content, not the extension)
 TF_FORMATS = {"JPEG", "PNG", "GIF", "BMP"}
 
+# Path to the dataset folder (one sub-folder per category). Change it here.
+DATA_DIR = r"C:\Users\yessi\OneDrive\Bureau\Datascience_ceci5thyear\leyenda-data"
+
 # Name of the folder that contains the photos (positive class of Livrable 1)
-PHOTO_CLASS = os.environ.get("LEYENDA_PHOTO_CLASS", "Photo")
+PHOTO_CLASS = "photo"
 
 
 def get_data_dir():
     """
-    Returns the path to the data directory.
-
-    Defaults to the `data` folder next to this file. Set the LEYENDA_DATA
-    environment variable to use a dataset stored somewhere else.
+    Returns the path to the data directory (set DATA_DIR at the top of this file).
     """
-    custom_dir = os.environ.get("LEYENDA_DATA")
-    if custom_dir:
-        return pathlib.Path(custom_dir)
-    return pathlib.Path(__file__).parent / "data"
+    return pathlib.Path(DATA_DIR)
 
 
 def get_results_dir():
@@ -133,6 +130,37 @@ def summarize_scan(scan):
                 .assign(rejected=lambda d: d.files - d.usable))
 
 
+def clean_scan(scan, min_side=32):
+    """
+    Keeps only the images worth training on. Removes, in this order:
+    1. unreadable or unsupported files (ok = False),
+    2. images whose smallest side is under min_side pixels (icons, separators...),
+    3. exact copies (same file content), which could otherwise end up in both
+       the training and the test set and make the test score too optimistic.
+
+    Returns:
+    tuple: (cleaned scan, DataFrame with the number of files removed per category)
+    """
+    usable = scan[scan["ok"]]
+    large = usable[usable[["width", "height"]].min(axis=1) >= min_side]
+
+    # Two identical files have the same size, so only those candidates are hashed
+    sizes = large["path"].map(lambda path: pathlib.Path(path).stat().st_size)
+    candidates = large.loc[sizes.duplicated(keep=False), "path"]
+    hashes = candidates.map(lambda path: hashlib.md5(pathlib.Path(path).read_bytes()).hexdigest())
+    clean = large.drop(index=hashes[hashes.duplicated()].index)
+
+    def count(frame):
+        return frame["source"].value_counts()
+
+    report = pd.DataFrame({"files": count(scan),
+                           "unreadable": count(scan).sub(count(usable), fill_value=0),
+                           "too_small": count(usable).sub(count(large), fill_value=0),
+                           "duplicates": count(large).sub(count(clean), fill_value=0),
+                           "kept": count(clean)}).fillna(0).astype(int)
+    return clean.reset_index(drop=True), report
+
+
 def build_binary_frame(scan, photo_class=PHOTO_CLASS, max_per_class=None, seed=42):
     """
     Keeps the usable images and adds the binary label (1 = photo, 0 = other).
@@ -214,9 +242,9 @@ def make_tf_dataset(frame, image_size=(224, 224), batch_size=32, shuffle=False, 
 
 def compute_class_weights(frame):
     """
-    Class weights inversely proportional to class frequency: w_c = N / (2 * N_c).
-    Compensates for having one photo folder against several "other" folders.
+    Class weights inversely proportional to class frequency: w_c = N / (K * N_c),
+    with K the number of classes (2 for photo vs. other).
+    Compensates for categories that have fewer images than the others.
     """
-    total = len(frame)
-    positives = int(frame["label"].sum())
-    return {0: total / (2 * (total - positives)), 1: total / (2 * positives)}
+    counts = frame["label"].value_counts().sort_index()
+    return {int(label): len(frame) / (len(counts) * int(count)) for label, count in counts.items()}

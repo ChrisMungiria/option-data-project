@@ -63,7 +63,30 @@ def compile_binary(model, learning_rate=1e-3):
     return model
 
 
-def build_baseline_cnn(input_shape=(224, 224, 3)):
+def output_layer(num_classes=1):
+    """
+    Last layer of a classifier: one sigmoid unit (photo / not photo) if num_classes is 1,
+    otherwise one softmax unit per class.
+    """
+    if num_classes == 1:
+        return keras.layers.Dense(1, activation="sigmoid")
+    return keras.layers.Dense(num_classes, activation="softmax")
+
+
+def compile_classifier(model, learning_rate=1e-3):
+    """
+    Compiles a model with the loss that matches its output: binary cross-entropy for one
+    sigmoid unit, categorical cross-entropy (integer labels) for a softmax.
+    """
+    if model.output_shape[-1] == 1:
+        return compile_binary(model, learning_rate)
+    model.compile(optimizer=keras.optimizers.Adam(learning_rate),
+                  loss="sparse_categorical_crossentropy",
+                  metrics=["accuracy"])
+    return model
+
+
+def build_baseline_cnn(input_shape=(224, 224, 3), num_classes=1):
     """
     Model 1 - baseline CNN trained from scratch, without any regularisation.
 
@@ -85,9 +108,32 @@ def build_baseline_cnn(input_shape=(224, 224, 3)):
         keras.layers.MaxPooling2D((2, 2)),
         keras.layers.Flatten(),
         keras.layers.Dense(128, activation="relu"),
-        keras.layers.Dense(1, activation="sigmoid"),
+        output_layer(num_classes),
     ], name="baseline_cnn")
-    return compile_binary(model, learning_rate=1e-3)
+    return compile_classifier(model, learning_rate=1e-3)
+
+
+def build_mlp(input_shape=(224, 224, 3), image_size=64, num_classes=1):
+    """
+    Comparison model - multi-layer perceptron (no convolution).
+
+    The image is reduced to image_size x image_size, flattened into one vector and passed
+    to fully connected layers. Flattening loses the neighbourhood of the pixels, which is
+    what convolutions exploit. At full size, the first layer alone would be very large.
+
+    Returns:
+    model: A compiled Keras model.
+    """
+    model = keras.Sequential([
+        keras.Input(input_shape),
+        keras.layers.Resizing(image_size, image_size),
+        keras.layers.Rescaling(1. / 255),
+        keras.layers.Flatten(),
+        keras.layers.Dense(256, activation="relu"),
+        keras.layers.Dense(128, activation="relu"),
+        output_layer(num_classes),
+    ], name="mlp")
+    return compile_classifier(model, learning_rate=1e-3)
 
 
 def build_augmentation():
@@ -139,7 +185,7 @@ def build_regularized_cnn(input_shape=(224, 224, 3), l2=1e-4, dropout=0.5):
     return compile_binary(model, learning_rate=1e-3)
 
 
-def build_transfer_model(input_shape=(224, 224, 3), weights="imagenet", dropout=0.3):
+def build_transfer_model(input_shape=(224, 224, 3), weights="imagenet", dropout=0.3, num_classes=1):
     """
     Model 3 - transfer learning with MobileNetV2 pre-trained on ImageNet.
 
@@ -158,9 +204,9 @@ def build_transfer_model(input_shape=(224, 224, 3), weights="imagenet", dropout=
     x = base(x, training=False)  # BatchNorm of the base stays in inference mode
     x = keras.layers.GlobalAveragePooling2D()(x)
     x = keras.layers.Dropout(dropout)(x)
-    outputs = keras.layers.Dense(1, activation="sigmoid")(x)
+    outputs = output_layer(num_classes)(x)
     model = keras.Model(inputs, outputs, name="mobilenetv2_transfer")
-    return compile_binary(model, learning_rate=1e-3), base
+    return compile_classifier(model, learning_rate=1e-3), base
 
 
 def unfreeze_top_layers(model, base, n_layers=30, learning_rate=1e-5):
@@ -171,7 +217,7 @@ def unfreeze_top_layers(model, base, n_layers=30, learning_rate=1e-5):
     base.trainable = True
     for layer in base.layers[:-n_layers]:
         layer.trainable = False
-    return compile_binary(model, learning_rate=learning_rate)
+    return compile_classifier(model, learning_rate=learning_rate)
 
 
 def count_trainable_params(model):

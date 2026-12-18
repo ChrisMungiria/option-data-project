@@ -3,7 +3,8 @@ numpy
 pandas
 pillow
 scikit-learn
-tensorflow==2.18.1
+tensorflow>=2.18.1
+tensorboard
 tensorflow-metal==1.2.0; sys_platform == "darwin"
 urllib3<2
 jupyter
