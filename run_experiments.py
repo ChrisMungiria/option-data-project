@@ -51,7 +51,11 @@ def _class_weights(class_names, counts):
 def _test_metrics(model, test_set, class_names):
     evaluation = model.evaluate(test_set, verbose=0, return_dict=True)
     probabilities = model.predict(test_set, verbose=0)
-    predictions = np.argmax(probabilities, axis=1)
+    predictions = (
+        (probabilities[:, 0] >= 0.5).astype(np.int32)
+        if probabilities.shape[-1] == 1
+        else np.argmax(probabilities, axis=1)
+    )
     labels = np.concatenate([labels.numpy() for _, labels in test_set])
     confusion = tf.math.confusion_matrix(
         labels,
@@ -116,12 +120,25 @@ def _save_run_artifacts(run_dir, model, history, metrics):
         json.dump(metrics, metrics_file, indent=2)
 
 
+def _build_model(architecture, num_classes, input_shape, task):
+    builders = {
+        "custom_cnn": Models.build_basic_cnn_model,
+        "resnet18": Models.build_resnet18,
+        "mobilenetv2": Models.build_mobilenetv2_model,
+    }
+    return builders[architecture](
+        num_classes=num_classes,
+        input_shape=input_shape,
+        task=task,
+    )
+
+
 def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     summary_path = RESULTS_DIR / "summary.csv"
 
-    architectures = ("custom_cnn", "mobilenetv2")
+    architectures = ("custom_cnn", "resnet18", "mobilenetv2")
     tasks = ("multiclass", "binary")
     weighting_options = (False, True)
 
@@ -139,6 +156,7 @@ def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
                     )
                     run_dir = RESULTS_DIR / run_name
                     log_dir = LOGS_DIR / run_name
+                    (run_dir / "checkpoints").mkdir(parents=True, exist_ok=True)
 
                     tf.keras.backend.clear_session()
                     tf.keras.utils.set_random_seed(SEED)
@@ -151,16 +169,12 @@ def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
                     )
 
                     class_weight = _class_weights(class_names, counts) if use_weights else None
-                    if architecture == "custom_cnn":
-                        model = Models.build_basic_cnn_model(
-                            num_classes=len(class_names),
-                            input_shape=(*image_size, 3),
-                        )
-                    else:
-                        model = Models.build_mobilenetv2_model(
-                            num_classes=len(class_names),
-                            input_shape=(*image_size, 3),
-                        )
+                    model = _build_model(
+                        architecture,
+                        num_classes=len(class_names),
+                        input_shape=(*image_size, 3),
+                        task=task,
+                    )
 
                     callbacks = [
                         tf.keras.callbacks.TensorBoard(
@@ -178,6 +192,12 @@ def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
                             monitor="val_loss",
                             patience=3,
                             restore_best_weights=True,
+                        ),
+                        tf.keras.callbacks.ModelCheckpoint(
+                            filepath=str(run_dir / "checkpoints" / "best_model.keras"),
+                            monitor="val_loss",
+                            save_best_only=True,
+                            save_weights_only=False,
                         ),
                     ]
 

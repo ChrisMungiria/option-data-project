@@ -4,7 +4,24 @@ import tensorflow as tf
 from tensorflow.keras import layers, models, optimizers
 
 
-def build_basic_cnn_model(num_classes, input_shape):
+def _classification_head(num_classes, task):
+    if task not in {"binary", "multiclass"}:
+        raise ValueError("task must be 'binary' or 'multiclass'")
+    if task == "binary":
+        return 1, "sigmoid", "binary_crossentropy"
+    return num_classes, "softmax", "sparse_categorical_crossentropy"
+
+
+def _compile_classifier(model, loss):
+    model.compile(
+        optimizer=optimizers.Adam(learning_rate=1e-4),
+        loss=loss,
+        metrics=["accuracy"],
+    )
+
+
+def build_basic_cnn_model(num_classes, input_shape, task="multiclass"):
+    output_units, activation, loss = _classification_head(num_classes, task)
     regularizer = tf.keras.regularizers.l2(1e-4)
 
     model = models.Sequential(name="basic_cnn")
@@ -25,19 +42,14 @@ def build_basic_cnn_model(num_classes, input_shape):
                 kernel_regularizer=regularizer,
             ))
     model.add(layers.Dropout(0.3))
-    model.add(layers.Dense(num_classes, activation="softmax"))
-
-    model.compile(
-        optimizer=optimizers.Adam(learning_rate=1e-4),
-        loss="sparse_categorical_crossentropy",
-        metrics=["accuracy"],
-    )
+    model.add(layers.Dense(output_units, activation=activation))
+    _compile_classifier(model, loss)
 
     model.summary()
 
     return model
 
-def build_resnet18(num_classes, input_shape):
+def build_resnet18(num_classes, input_shape, task="multiclass"):
     """
     Build a ResNet-18 inspired model
 
@@ -52,6 +64,8 @@ def build_resnet18(num_classes, input_shape):
         - 7 x 7 x 512
     5. Classification head (GlobalAveragePooling + Dense + Softmax)
     """
+
+    output_units, activation, loss = _classification_head(num_classes, task)
 
     # 1. Input layer
     inputs = layers.Input(shape=input_shape)
@@ -104,14 +118,18 @@ def build_resnet18(num_classes, input_shape):
 
     # 5. Classification head
     x = layers.GlobalAveragePooling2D()(x)
-    x = layers.Dense(num_classes, activation="softmax")(x)
+    x = layers.Dense(output_units, activation=activation)(x)
 
     model = models.Model(inputs=inputs, outputs=x, name="resnet18")
+    _compile_classifier(model, loss)
     return model
 
 
-def build_mobilenetv2_model(num_classes, input_shape, weights="imagenet"):
+def build_mobilenetv2_model(
+    num_classes, input_shape, weights="imagenet", task="multiclass"
+):
     """Build a classifier using a frozen ImageNet-pretrained MobileNetV2 base."""
+    output_units, activation, loss = _classification_head(num_classes, task)
     base_model = tf.keras.applications.MobileNetV2(
         input_shape=input_shape,
         include_top=False,
@@ -125,12 +143,7 @@ def build_mobilenetv2_model(num_classes, input_shape, weights="imagenet"):
     model.add(base_model)
     model.add(layers.GlobalAveragePooling2D())
     model.add(layers.Dropout(0.3))
-    model.add(layers.Dense(num_classes, activation="softmax"))
-
-    model.compile(
-        optimizer=optimizers.Adam(learning_rate=1e-4),
-        loss="sparse_categorical_crossentropy",
-        metrics=["accuracy"],
-    )
+    model.add(layers.Dense(output_units, activation=activation))
+    _compile_classifier(model, loss)
     model.summary()
     return model

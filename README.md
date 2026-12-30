@@ -14,11 +14,12 @@
 - The validation split is used during training; the held-out test split is evaluated once after training.
 
 ## First Deliverable: Model Experiments
-Run `python run_experiments.py` from the project root to evaluate the full eight-run matrix:
+Run `python run_experiments.py` from the project root to evaluate the full twelve-run matrix:
 
 | Architecture | Classification task | Class weighting |
 | --- | --- | --- |
 | Custom CNN | Five-class and photo/not-photo | No and yes |
+| ResNet-18 inspired | Five-class and photo/not-photo | No and yes |
 | MobileNetV2 transfer learning | Five-class and photo/not-photo | No and yes |
 
 The five-class task predicts `painting`, `photo`, `schematics`, `sketch`, or `text`. The binary task predicts `photo` versus `not_photo`. All runs use the same seeded, stratified 70/10/20 split; class weights are calculated from each run's training split only. MobileNetV2 uses an ImageNet-pretrained frozen feature extractor and trains a new classification head, so the first run needs internet access to download its weights.
@@ -29,17 +30,17 @@ The custom CNN schematic is:
 128x128x3 input -> rescale -> [Conv2D(32) -> MaxPool] ->
 [Conv2D(64) -> MaxPool] -> [Conv2D(128) -> MaxPool] ->
 GlobalAveragePooling -> Dropout(0.4) -> Dense(64, L2) ->
-Dropout(0.3) -> softmax
+Dropout(0.3) -> task-specific classification head
 ```
 
-The transfer-learning schematic is:
+For all three models, the classification head uses sigmoid with one output for binary classification, and softmax with five outputs for multiclass classification. The ResNet-18 inspired model uses a global average pooling layer before that head. The transfer-learning schematic is:
 
 ```text
 128x128x3 input -> MobileNetV2 preprocessing -> frozen MobileNetV2
-(no top) -> GlobalAveragePooling -> Dropout(0.3) -> trainable softmax head
+(no top) -> GlobalAveragePooling -> Dropout(0.3) -> task-specific trainable head
 ```
 
-Each run saves its trained model, per-epoch history, plots, and per-class test metrics under `results/experiments/<run>/`. The aggregate `results/experiments/summary.csv` reports test loss/accuracy, macro precision/recall/F1, class-wise metrics, parameter count, and training time. TensorBoard event files are separated by run under `logs/experiments/`. Options include `--epochs`, `--batch-size`, and `--image-size`.
+Each run saves its final trained model, best validation-loss checkpoint, per-epoch history, plots, and per-class test metrics under `results/experiments/<run>/`. The aggregate `results/experiments/summary.csv` is the comparison table, with one row per model/task/weighting combination and columns for test loss/accuracy, macro precision/recall/F1, class-wise metrics, parameter count, and training time. TensorBoard event files are separated by run under `logs/experiments/`. Options include `--epochs`, `--batch-size`, and `--image-size`.
 
 ## Live Training Charts
 - Start TensorBoard from the project root with `tensorboard --logdir logs --host 127.0.0.1 --port 6006`.
