@@ -1,38 +1,112 @@
 # This file is responsible for defining the models used in the application
 
 import tensorflow as tf
+from tensorflow.keras import layers, models, optimizers
+
 
 def build_basic_cnn_model(num_classes, input_shape):
     regularizer = tf.keras.regularizers.l2(1e-4)
 
-    model = tf.keras.Sequential()
+    model = models.Sequential()
 
-    model.add(tf.keras.layers.Input(shape=input_shape))
-    model.add(tf.keras.layers.Rescaling(1.0 / 255))
-    model.add(tf.keras.layers.Conv2D(32, (3, 3), activation="relu"))
-    model.add(tf.keras.layers.MaxPooling2D((2, 2)))
-    model.add(tf.keras.layers.Conv2D(64, (3, 3), activation="relu"))
-    model.add(tf.keras.layers.MaxPooling2D((2, 2)))
-    model.add(tf.keras.layers.Conv2D(128, (3, 3), activation="relu"))
-    model.add(tf.keras.layers.MaxPooling2D((2, 2)))
-    model.add(tf.keras.layers.GlobalAveragePooling2D())
-    model.add(tf.keras.layers.Dropout(0.4))
-    model.add(tf.keras.layers.Dense(
+    model.add(layers.Input(shape=input_shape))
+    model.add(layers.Rescaling(1.0 / 255))
+    model.add(layers.Conv2D(32, (3, 3), activation="relu"))
+    model.add(layers.MaxPooling2D((2, 2)))
+    model.add(layers.Conv2D(64, (3, 3), activation="relu"))
+    model.add(layers.MaxPooling2D((2, 2)))
+    model.add(layers.Conv2D(128, (3, 3), activation="relu"))
+    model.add(layers.MaxPooling2D((2, 2)))
+    model.add(layers.GlobalAveragePooling2D())
+    model.add(layers.Dropout(0.4))
+    model.add(layers.Dense(
                 64,
                 activation="relu",
                 kernel_regularizer=regularizer,
             ))
-    model.add(tf.keras.layers.Dropout(0.3))
-    model.add(tf.keras.layers.Dense(num_classes, activation="softmax"))
+    model.add(layers.Dropout(0.3))
+    model.add(layers.Dense(num_classes, activation="softmax"))
 
     model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=1e-4),
+        optimizer=optimizers.Adam(learning_rate=1e-4),
         loss="sparse_categorical_crossentropy",
         metrics=["accuracy"],
     )
 
     model.summary()
 
+    return model
+
+def build_resnet18(num_classes, input_shape):
+    """
+    Build a ResNet-18 inspired model
+
+    # Architecture:
+    1. Input (image_shape)
+    2. Rescaling layer (1/255)
+    3. Stem block - feature extraction (Conv2D + BatchNorm + ReLU + MaxPooling)   
+    4. Residual blocks:
+        - 56 x 56 x 64
+        - 28 x 28 x 128
+        - 14 x 14 x 256
+        - 7 x 7 x 512
+    5. Classification head (GlobalAveragePooling + Dense + Softmax)
+    """
+
+    # 1. Input layer
+    inputs = layers.Input(shape=input_shape)
+
+    # 2. Rescaling layer
+    x = layers.Rescaling(1.0 / 255)(inputs)
+
+    # 3. Stem block
+    x = layers.Conv2D(64, (7, 7), strides=(2, 2), padding="same")(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.ReLU()(x)
+    x = layers.MaxPooling2D((3, 3), strides=(2, 2), padding="same")(x)
+
+    # 4. Residual blocks
+    def residual_block(x, filters, strides=(1, 1)):
+        shortcut = x
+
+        # First convolutional layer
+        x = layers.Conv2D(filters, (3, 3), strides=strides, padding="same")(x)
+        x = layers.BatchNormalization()(x)
+        x = layers.ReLU()(x)
+
+        # Second convolutional layer
+        x = layers.Conv2D(filters, (3, 3), strides=(1, 1), padding="same")(x)
+        x = layers.BatchNormalization()(x)
+
+        # Adjust the shortcut if the number of filters or strides is different
+        if strides != (1, 1) or shortcut.shape[-1] != filters:
+            shortcut = layers.Conv2D(filters, (1, 1), strides=strides)(shortcut)
+            shortcut = layers.BatchNormalization()(shortcut)
+
+        # Add the shortcut to the output of the residual block
+        x = layers.Add()([x, shortcut])
+        x = layers.ReLU()(x)
+
+        return x
+
+    # Residual blocks configuration
+    block_configs = [
+        (64, 2),   # 56 x 56 x 64
+        (128, 2),  # 28 x 28 x 128
+        (256, 2),  # 14 x 14 x 256
+        (512, 2),  # 7 x 7 x 512
+    ]
+
+    for filters, num_blocks in block_configs:
+        for i in range(num_blocks):
+            strides = (1, 1) if i > 0 else (2, 2)
+            x = residual_block(x, filters, strides)
+
+    # 5. Classification head
+    x = layers.GlobalAveragePooling2D()(x)
+    x = layers.Dense(num_classes, activation="softmax")(x)
+
+    model = models.Model(inputs=inputs, outputs=x, name="resnet18")
     return model
 
 
@@ -45,16 +119,16 @@ def build_mobilenetv2_model(num_classes, input_shape, weights="imagenet"):
     )
     base_model.trainable = False
 
-    model = tf.keras.Sequential(name="mobilenetv2_transfer")
-    model.add(tf.keras.layers.Input(shape=input_shape))
-    model.add(tf.keras.layers.Rescaling(1.0 / 127.5, offset=-1))
+    model = models.Sequential(name="mobilenetv2_transfer")
+    model.add(layers.Input(shape=input_shape))
+    model.add(layers.Rescaling(1.0 / 127.5, offset=-1))
     model.add(base_model)
-    model.add(tf.keras.layers.GlobalAveragePooling2D())
-    model.add(tf.keras.layers.Dropout(0.3))
-    model.add(tf.keras.layers.Dense(num_classes, activation="softmax"))
+    model.add(layers.GlobalAveragePooling2D())
+    model.add(layers.Dropout(0.3))
+    model.add(layers.Dense(num_classes, activation="softmax"))
 
     model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=1e-4),
+        optimizer=optimizers.Adam(learning_rate=1e-4),
         loss="sparse_categorical_crossentropy",
         metrics=["accuracy"],
     )
