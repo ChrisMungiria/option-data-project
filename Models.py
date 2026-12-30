@@ -7,7 +7,7 @@ from tensorflow.keras import layers, models, optimizers
 def build_basic_cnn_model(num_classes, input_shape):
     regularizer = tf.keras.regularizers.l2(1e-4)
 
-    model = models.Sequential()
+    model = models.Sequential(name="basic_cnn")
 
     model.add(layers.Input(shape=input_shape))
     model.add(layers.Rescaling(1.0 / 255))
