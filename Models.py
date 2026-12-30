@@ -2,7 +2,7 @@
 
 import tensorflow as tf
 
-def build_model(num_classes, input_shape):
+def build_basic_cnn_model(num_classes, input_shape):
     regularizer = tf.keras.regularizers.l2(1e-4)
 
     model = tf.keras.Sequential()

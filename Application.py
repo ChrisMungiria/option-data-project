@@ -21,7 +21,7 @@ def main():
     image_h = image_size[0]
     image_w = image_size[1]
 
-    model = Models.build_model(num_classes=len(class_names), input_shape=(image_h, image_w, 3))
+    model = Models.build_basic_cnn_model(num_classes=len(class_names), input_shape=(image_h, image_w, 3))
 
     trainer.train_model(model, train_set, validation_set, epochs=epochs)
     print("Final test metrics:", model.evaluate(test_set, return_dict=True))

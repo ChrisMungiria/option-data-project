@@ -152,7 +152,7 @@ def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
 
                     class_weight = _class_weights(class_names, counts) if use_weights else None
                     if architecture == "custom_cnn":
-                        model = Models.build_model(
+                        model = Models.build_basic_cnn_model(
                             num_classes=len(class_names),
                             input_shape=(*image_size, 3),
                         )
