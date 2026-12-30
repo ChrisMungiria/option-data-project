@@ -38,6 +38,28 @@ SUMMARY_FIELDS = [
     "macro_f1",
     "per_class_metrics",
 ]
+COMPARISON_FIELDS = [
+    "architecture",
+    "task",
+    "class_weighting",
+    "test_loss",
+    "test_accuracy",
+    "macro_precision",
+    "macro_recall",
+    "macro_f1",
+    "parameters",
+    "epochs_run",
+    "best_epoch",
+    "training_seconds",
+]
+ARCHITECTURES = ("custom_cnn", "resnet18", "mobilenetv2")
+ARCHITECTURE_LABELS = {
+    "custom_cnn": "Custom CNN",
+    "resnet18": "ResNet-18 inspired",
+    "mobilenetv2": "MobileNetV2",
+}
+TASKS = ("multiclass", "binary")
+WEIGHTING_OPTIONS = (False, True)
 
 
 def _class_weights(class_names, counts):
@@ -133,23 +155,78 @@ def _build_model(architecture, num_classes, input_shape, task):
     )
 
 
+def _write_comparison_tables(summary_path):
+    """Write a complete configuration matrix, filling rows as runs finish."""
+    results_by_run = {}
+    if summary_path.exists():
+        with summary_path.open(newline="") as summary_file:
+            for result in csv.DictReader(summary_file):
+                results_by_run[result["run"]] = result
+
+    rows = []
+    for architecture in ARCHITECTURES:
+        for task in TASKS:
+            for use_weights in WEIGHTING_OPTIONS:
+                run_name = (
+                    f"{architecture}_{task}_"
+                    f"{'class_weighted' if use_weights else 'unweighted'}"
+                )
+                result = results_by_run.get(run_name, {})
+                row = {
+                    "architecture": architecture,
+                    "task": task,
+                    "class_weighting": "yes" if use_weights else "no",
+                }
+                row.update({field: result.get(field, "") for field in COMPARISON_FIELDS[3:]})
+                rows.append(row)
+
+    comparison_csv = summary_path.with_name("comparison_table.csv")
+    with comparison_csv.open("w", newline="") as comparison_file:
+        writer = csv.DictWriter(comparison_file, fieldnames=COMPARISON_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    comparison_md = summary_path.with_name("comparison_table.md")
+    headers = [
+        "Model", "Task", "Weighted", "Test loss", "Test accuracy",
+        "Macro precision", "Macro recall", "Macro F1", "Parameters",
+        "Epochs", "Best epoch", "Training seconds",
+    ]
+    lines = [
+        "# Experiment comparison",
+        "",
+        "Blank metric cells mean that configuration has not completed yet.",
+        "",
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join(["---"] * len(headers)) + " |",
+    ]
+    for row in rows:
+        values = [
+            ARCHITECTURE_LABELS[row["architecture"]],
+            row["task"], row["class_weighting"],
+            *[row[field] for field in COMPARISON_FIELDS[3:]],
+        ]
+        display = ["—" if value == "" else str(value) for value in values]
+        lines.append("| " + " | ".join(display) + " |")
+    comparison_md.write_text("\n".join(lines) + "\n")
+
+
 def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     summary_path = RESULTS_DIR / "summary.csv"
 
-    architectures = ("custom_cnn", "resnet18", "mobilenetv2")
-    tasks = ("multiclass", "binary")
-    weighting_options = (False, True)
+    _write_comparison_tables(summary_path)
 
     with summary_path.open("w", newline="") as summary_file:
         writer = csv.DictWriter(summary_file, fieldnames=SUMMARY_FIELDS)
         writer.writeheader()
         summary_file.flush()
+        _write_comparison_tables(summary_path)
 
-        for task in tasks:
-            for architecture in architectures:
-                for use_weights in weighting_options:
+        for task in TASKS:
+            for architecture in ARCHITECTURES:
+                for use_weights in WEIGHTING_OPTIONS:
                     run_name = (
                         f"{architecture}_{task}_"
                         f"{'class_weighted' if use_weights else 'unweighted'}"
@@ -234,6 +311,7 @@ def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
                     }
                     writer.writerow(row)
                     summary_file.flush()
+                    _write_comparison_tables(summary_path)
                     print(
                         f"Test accuracy={metrics['accuracy']:.4f}, "
                         f"macro-F1={metrics['macro_f1']:.4f}; "
@@ -244,6 +322,7 @@ def run_experiments(epochs=10, batch_size=8, image_size=(128, 128)):
                     gc.collect()
 
     print(f"\nExperiment summary saved to {summary_path}")
+    print(f"Comparison tables saved to {RESULTS_DIR / 'comparison_table.csv'} and .md")
 
 
 def main():

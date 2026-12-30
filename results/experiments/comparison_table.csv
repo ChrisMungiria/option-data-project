@@ -1,0 +1,13 @@
+architecture,task,class_weighting,test_loss,test_accuracy,macro_precision,macro_recall,macro_f1,parameters,epochs_run,best_epoch,training_seconds
+custom_cnn,multiclass,no,,,,,,,,,
+custom_cnn,multiclass,yes,,,,,,,,,
+custom_cnn,binary,no,,,,,,,,,
+custom_cnn,binary,yes,,,,,,,,,
+resnet18,multiclass,no,,,,,,,,,
+resnet18,multiclass,yes,,,,,,,,,
+resnet18,binary,no,,,,,,,,,
+resnet18,binary,yes,,,,,,,,,
+mobilenetv2,multiclass,no,,,,,,,,,
+mobilenetv2,multiclass,yes,,,,,,,,,
+mobilenetv2,binary,no,,,,,,,,,
+mobilenetv2,binary,yes,,,,,,,,,

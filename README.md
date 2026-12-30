@@ -40,7 +40,7 @@ For all three models, the classification head uses sigmoid with one output for b
 (no top) -> GlobalAveragePooling -> Dropout(0.3) -> task-specific trainable head
 ```
 
-Each run saves its final trained model, best validation-loss checkpoint, per-epoch history, plots, and per-class test metrics under `results/experiments/<run>/`. The aggregate `results/experiments/summary.csv` is the comparison table, with one row per model/task/weighting combination and columns for test loss/accuracy, macro precision/recall/F1, class-wise metrics, parameter count, and training time. TensorBoard event files are separated by run under `logs/experiments/`. Options include `--epochs`, `--batch-size`, and `--image-size`.
+Each run saves its final trained model, best validation-loss checkpoint, per-epoch history, plots, and per-class test metrics under `results/experiments/<run>/`. The runner generates `results/experiments/comparison_table.md` and `comparison_table.csv`: both list all 12 configurations immediately and fill in metrics after each run completes, so interrupted experiments still leave a current comparison table. `summary.csv` keeps the full run details, including class weights and per-class metrics. TensorBoard event files are separated by run under `logs/experiments/`. Options include `--epochs`, `--batch-size`, and `--image-size`.
 
 ## Live Training Charts
 - Start TensorBoard from the project root with `tensorboard --logdir logs --host 127.0.0.1 --port 6006`.
